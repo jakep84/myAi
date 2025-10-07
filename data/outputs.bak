@@ -1,0 +1,78 @@
+from typing import Dict, Any, List
+from pathlib import Path
+import json
+import pandas as pd
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import letter
+import matplotlib.pyplot as plt
+from config import OUTPUTS_DIR
+
+def write_json_file(data: Any, name: str) -> str:
+    out = OUTPUTS_DIR / f"{name}.json"
+    out.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    return str(out)
+
+def write_csv_file(rows: List[Dict[str, Any]], name: str) -> str:
+    out = OUTPUTS_DIR / f"{name}.csv"
+    pd.DataFrame(rows).to_csv(out, index=False)
+    return str(out)
+
+def write_pdf_text(text: str, name: str) -> str:
+    out = OUTPUTS_DIR / f"{name}.pdf"
+    c = canvas.Canvas(str(out), pagesize=letter)
+    width, height = letter
+    margin = 50
+    y = height - margin
+    for line in text.splitlines():
+        if y < margin:
+            c.showPage()
+            y = height - margin
+        c.drawString(margin, y, line[:110])
+        y -= 14
+    c.save()
+    return str(out)
+
+def write_chart_png(series: List[float], name: str) -> str:
+    out = OUTPUTS_DIR / f"{name}.png"
+    plt.figure()                 # (tooling rule: one chart per figure, default colors)
+    plt.plot(series)
+    plt.title(name)
+    plt.xlabel("x")
+    plt.ylabel("y")
+    plt.tight_layout()
+    plt.savefig(out)
+    plt.close()
+    return str(out)
+
+def register_output_tools(runtime):
+    @runtime.register(
+        name="save_json",
+        description="Save arbitrary JSON-like data to data/outputs/<name>.json and return the path.",
+        schema={"type":"object","properties":{"name":{"type":"string"},"data":{}}, "required":["name","data"]}
+    )
+    def save_json(args: Dict[str, Any]):
+        return {"path": write_json_file(args["data"], args["name"])}
+
+    @runtime.register(
+        name="save_csv",
+        description="Save an array of objects to data/outputs/<name>.csv and return the path.",
+        schema={"type":"object","properties":{"name":{"type":"string"},"rows":{"type":"array","items":{}}}, "required":["name","rows"]}
+    )
+    def save_csv(args: Dict[str, Any]):
+        return {"path": write_csv_file(args["rows"], args["name"])}
+
+    @runtime.register(
+        name="save_pdf",
+        description="Write plaintext to a simple PDF and return the path.",
+        schema={"type":"object","properties":{"name":{"type":"string"},"text":{"type":"string"}}, "required":["name","text"]}
+    )
+    def save_pdf(args: Dict[str, Any]):
+        return {"path": write_pdf_text(args["text"], args["name"])}
+
+    @runtime.register(
+        name="save_chart",
+        description="Create a simple line chart PNG from a list of numbers and return the path.",
+        schema={"type":"object","properties":{"name":{"type":"string"},"series":{"type":"array","items":{"type":"number"}}}, "required":["name","series"]}
+    )
+    def save_chart(args: Dict[str, Any]):
+        return {"path": write_chart_png(args["series"], args["name"])}
