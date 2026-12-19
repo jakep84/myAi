@@ -41,3 +41,6 @@ dist/
 
 # Jupyter
 .ipynb_checkpoints
+
+# Default private input workspace
+data/workspace/

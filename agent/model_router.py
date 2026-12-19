@@ -1,23 +1,16 @@
-from typing import List, Dict, Any
-from agent.types import ChatMessage
+from config import MODEL_PROVIDER
 from providers.openai_provider import OpenAIProvider
 from providers.ollama_provider import OllamaProvider
-from agent.session import Session
-from config import MODEL_PROVIDER
 
 
 class ModelRouter:
-    def __init__(self):
-        if MODEL_PROVIDER == "openai":
+    def __init__(self, provider=MODEL_PROVIDER):
+        if provider == "openai":
             self.client = OpenAIProvider()
-        else:
+        elif provider == "ollama":
             self.client = OllamaProvider()
+        else:
+            raise ValueError("MODEL_PROVIDER must be 'ollama' or 'openai'.")
 
-    async def chat(self, session: Session, messages: List[ChatMessage], tools_spec: List[Dict[str, Any]]):
-        """
-        Returns a dict:
-          {"role":"assistant","content": "..."}
-        Optionally your provider can return tool calls in a simple format:
-          {"role":"assistant","tool_call":{"name":"tool_name","arguments":{...}}}
-        """
-        return await self.client.chat(session, messages, tools_spec)
+    async def chat(self, messages, tools_spec, *, on_text=None):
+        return await self.client.chat(messages, tools_spec, on_text=on_text)
